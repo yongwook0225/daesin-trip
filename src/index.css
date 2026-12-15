@@ -1,0 +1,263 @@
+@import 'tailwindcss';
+
+@theme inline {
+  --font-sans: 'Pretendard Variable', Pretendard, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-dial: 'B612', 'Pretendard Variable', system-ui, sans-serif;
+  --font-receipt: 'Nanum Gothic Coding', ui-monospace, monospace;
+
+  --color-ink: #11141b;
+  --color-ink-2: #1d222d;
+  --color-signal: #ffc61a;
+  --color-paper: #f7f9f8;
+  --color-paper-line: #c5cecd;
+  --color-paper-text: #1a2126;
+  --color-paper-muted: #56625f;
+
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-on-sky: var(--on-sky);
+}
+
+/* 하늘 단계가 곧 테마다. App이 최상위 요소에 data-sky를 붙인다. */
+[data-sky='day'] {
+  --sky-1: #4a9ad8;
+  --sky-2: #97cbec;
+  --sky-3: #e4f2f5;
+  --panel: #ffffff;
+  --panel-2: #edf3f6;
+  --fg: #131a24;
+  --muted: #4f5d6e;
+  --line: #d3dce2;
+  --on-sky: #0b1a2a;
+  color-scheme: light;
+}
+[data-sky='dawn'] {
+  --sky-1: #56699b;
+  --sky-2: #c19bb0;
+  --sky-3: #f7cfae;
+  --panel: #fcfafc;
+  --panel-2: #f1ebf1;
+  --fg: #1f1b2a;
+  --muted: #645a70;
+  --line: #dfd5df;
+  --on-sky: #ffffff;
+  color-scheme: light;
+}
+[data-sky='dusk'] {
+  --sky-1: #2c2f5e;
+  --sky-2: #b1526e;
+  --sky-3: #f7a35f;
+  --panel: #251d3a;
+  --panel-2: #33294e;
+  --fg: #f8f2f7;
+  --muted: #c6b8d0;
+  --line: #4b3f68;
+  --on-sky: #ffffff;
+  color-scheme: dark;
+}
+[data-sky='night'] {
+  --sky-1: #060a19;
+  --sky-2: #121b3a;
+  --sky-3: #28335f;
+  --panel: #121a30;
+  --panel-2: #1c2644;
+  --fg: #eef2fb;
+  --muted: #a6b3cf;
+  --line: #2e3a5e;
+  --on-sky: #eef2fb;
+  color-scheme: dark;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    background: #11141b;
+  }
+  button,
+  select,
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-signal);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--color-ink);
+  }
+  main:focus {
+    outline: none;
+    box-shadow: none;
+  }
+}
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.6rem 1.15rem;
+    border-radius: 10px;
+    font-weight: 700;
+    transition:
+      transform 120ms ease,
+      background-color 120ms ease;
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .btn-primary {
+    background: var(--color-signal);
+    color: var(--color-ink);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: #ffd450;
+  }
+  .btn-primary:disabled {
+    background: var(--panel-2);
+    color: var(--muted);
+  }
+  .btn-ghost {
+    border: 1.5px solid var(--line);
+    color: var(--fg);
+    background: var(--panel);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--panel-2);
+  }
+  .panel {
+    background: var(--panel);
+    color: var(--fg);
+    border-radius: 18px;
+  }
+  .dial {
+    font-family: var(--font-dial);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 감열지 영수증: 아래쪽이 톱니로 뜯겨 있다 */
+  .receipt {
+    --tooth: 10px;
+    font-family: var(--font-receipt);
+    background: var(--color-paper);
+    color: var(--color-paper-text);
+    padding: 1.1rem 1rem calc(1rem + var(--tooth));
+    mask:
+      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(var(--tooth) * 2) 51%
+        repeat-x,
+      linear-gradient(#000 0 0) top / 100% 50% no-repeat;
+  }
+
+  /* 탑승권의 절취선: 위아래 반원 구멍 */
+  .perforation {
+    position: relative;
+    border-left: 2px dashed var(--color-paper-line);
+  }
+  .pass-notch {
+    mask:
+      radial-gradient(circle 9px at var(--notch) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+      radial-gradient(circle 9px at var(--notch) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+  }
+}
+
+/* ---------- 움직임: 장면 전환을 설명하는 곳에만 쓴다 ---------- */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes stamp-hit {
+  0% {
+    opacity: 0;
+    transform: scale(2.1) rotate(var(--tilt, 0deg));
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.94) rotate(var(--tilt, 0deg));
+  }
+  100% {
+    transform: scale(1) rotate(var(--tilt, 0deg));
+  }
+}
+@keyframes print-out {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(-6px);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes drift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes blink-dot {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.anim-rise {
+  animation: rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.anim-stamp {
+  animation: stamp-hit 420ms cubic-bezier(0.3, 0.9, 0.4, 1) both;
+}
+.anim-print {
+  animation: print-out 750ms steps(14) both;
+}
+.anim-drift {
+  animation: drift var(--speed, 20s) linear infinite;
+}
+/* 터치로 걸을 때 손가락 밑에 나타나는 조이스틱 */
+.stick-base {
+  position: absolute;
+  top: -56px;
+  left: -56px;
+  z-index: 5;
+  display: none;
+  width: 112px;
+  height: 112px;
+  border: 3px solid rgb(255 255 255 / 0.7);
+  border-radius: 999px;
+  background: rgb(17 20 27 / 0.28);
+  pointer-events: none;
+}
+.stick-base[data-on='true'] {
+  display: block;
+}
+.stick-knob {
+  position: absolute;
+  inset: 28px;
+  border-radius: 999px;
+  background: var(--color-signal);
+}
+
+.anim-blink {
+  animation: blink-dot 1.2s ease-in-out infinite;
+}
+
+dialog::backdrop {
+  background: rgb(6 9 18 / 0.72);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
