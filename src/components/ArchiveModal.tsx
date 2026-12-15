@@ -62,11 +62,11 @@ export function ArchiveModal({ onClose }: { onClose: () => void }) {
               </button>
             ))}
           </div>
-          <button type="button" onClick={onClose} aria-label="닫기" className="grid size-11 place-items-center rounded-lg hover:bg-white/10">
+          <button type="button" onClick={onClose} aria-label="닫기" className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-white/10">
             <CloseIcon className="size-6" />
           </button>
         </div>
-        <div role="tabpanel" id="archive-panel" aria-labelledby={`tab-${tab}`} className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <div role="tabpanel" id="archive-panel" aria-labelledby={`tab-${tab}`} className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain p-4 sm:p-6">
           {tab === 'passport' && <PassportTab trips={trips} />}
           {tab === 'docs' && <DocsTab trips={trips} />}
           {tab === 'logs' && <LogsTab history={history} />}

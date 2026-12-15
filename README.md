@@ -44,7 +44,8 @@ src/
 │  └─ cities/                osaka.ts, tokyo.ts, bangkok.ts
 ├─ store/useTripStore.ts     상태 머신과 localStorage 저장
 ├─ utils/
-│  ├─ timeAndSound.ts        현지 시각, 하늘 단계, Web Audio 앰비언스
+│  ├─ timeAndSound.ts        현지 시각, 하늘 단계, 배경 소리 재생(Web Audio)
+│  ├─ soundscapes.ts         장소별 배경 소리의 악보
 │  ├─ street.ts              거리 평면도, 충돌, 길찾기(화면과 무관한 순수 계산)
 │  ├─ travelogue.ts          여행 기록을 여행기로 정리
 │  └─ format.ts, useNow.ts
@@ -71,6 +72,10 @@ src/
 `next`가 없는 선택지는 거리의 가게나 쉼터가 되고, `next`가 있는 선택지와 스팟의 `next`는 나가는 길이 됩니다. 구간의 `via`에 경유지를 적으면 이동하면서 그 이름표를 지나갑니다.
 
 골목 루트는 스팟에 `hidden: true`, 그곳으로 가는 선택지에 `hiddenRoute: true`와 `next`를 주면 됩니다.
+
+## 장소 소리
+
+장소마다 배경 소리가 다르고 밤에는 조금 바뀝니다. `src/utils/soundscapes.ts`의 `SPOTS`에 스팟 id로 적습니다. 새로 추가한 스팟처럼 전용 소리가 없으면 그 스팟의 `ambience` 소리가 나옵니다. 휴대폰 스피커는 낮은 소리를 거의 내지 못하므로 특징이 되는 소리는 300Hz 위에 둡니다.
 
 ## 사진 넣기
 

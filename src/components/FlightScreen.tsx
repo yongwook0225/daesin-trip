@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { HOME_UTC_OFFSET, distanceKm, getCity, getOrigin, type AmbienceId } from '../data/destinations';
+import { HOME_UTC_OFFSET, distanceKm, getCity, getOrigin } from '../data/destinations';
 import { flightElapsed, flightRate, useTripStore, type Trip } from '../store/useTripStore';
 import { duration } from '../utils/format';
 import { ambience, formatClock, type SkyPhase } from '../utils/timeAndSound';
@@ -25,7 +25,7 @@ function altitude(progress: number): number {
   return Math.round((Math.min(climb, descent) * 11300) / 50) * 50;
 }
 
-export function FlightScreen({ trip, sky, sound }: { trip: Trip; sky: SkyPhase; sound: AmbienceId }) {
+export function FlightScreen({ trip, sky, sound }: { trip: Trip; sky: SkyPhase; sound: string }) {
   const now = useNow(200);
   const city = getCity(trip.cityId);
   const origin = getOrigin(trip.originCode);

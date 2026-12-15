@@ -1,5 +1,9 @@
 @import 'tailwindcss';
 
+/* 세로로 든 휴대폰은 폭이, 가로로 든 휴대폰은 높이가 모자란다. */
+@custom-variant compact (@media (width < 40rem) or (height < 30rem));
+@custom-variant short (@media (width >= 40rem) and (height < 30rem));
+
 @theme inline {
   --font-sans: 'Pretendard Variable', Pretendard, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --font-dial: 'B612', 'Pretendard Variable', system-ui, sans-serif;

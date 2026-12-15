@@ -30,6 +30,7 @@ interface Props {
   onProgress?: WalkEvents['onProgress'];
   onEnd?: WalkEvents['onEnd'];
   onFirstMove?: WalkEvents['onFirstMove'];
+  onWalk?: WalkEvents['onWalk'];
 }
 
 /** 여행자를 직접 걷게 하는 3D 무대 */
@@ -58,6 +59,7 @@ export function WalkStage(props: Props) {
           onInteract: latest.current.onInteract,
           onProgress: latest.current.onProgress,
           onEnd: latest.current.onEnd,
+          onWalk: latest.current.onWalk,
           onRest: (p) => useTripStore.getState().savePosition(p),
           onStep: () => ambience.sfx('step'),
           onFirstMove: () => {

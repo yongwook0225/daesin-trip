@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { choiceCost, getCity, getSpot, type AmbienceId, type Choice, type City, type Spot } from '../data/destinations';
+import { choiceCost, getCity, getSpot, type Choice, type City, type Spot } from '../data/destinations';
 import { useTripStore, type Trip } from '../store/useTripStore';
 import { MODE_LABEL, duration, money } from '../utils/format';
 import { spotStreet, type StreetPlace } from '../utils/street';
@@ -8,7 +8,7 @@ import { useNow } from '../utils/useNow';
 import { SettingsPanel } from './BottomBar';
 import { Receipt, StampMark } from './Docs';
 import { Hud, HudMenu, HudTop, NamePlate } from './Hud';
-import { ArrowIcon, ModeIcon } from './Icons';
+import { ArrowIcon, CloseIcon, ModeIcon } from './Icons';
 import { RouteLine } from './RouteLine';
 import { SpotVisual, hasPhoto } from './SpotVisual';
 import { TransitView } from './TransitView';
@@ -17,7 +17,7 @@ import { WalkStage, type WalkStageHandle } from './WalkStage';
 interface Props {
   trip: Trip;
   sky: SkyPhase;
-  sound: AmbienceId;
+  sound: string;
 }
 
 export function ExploreScreen({ trip, sky, sound }: Props) {
@@ -44,12 +44,17 @@ function SpotWalk({ trip, city, spot, sky, menu }: { trip: Trip; city: City; spo
   const { choose, depart, finish } = useTripStore.getState();
   const stage = useRef<WalkStageHandle>(null);
   const [near, setNear] = useState<StreetPlace | null>(null);
+  const [closed, setClosed] = useState(false);
   // 새로고침으로 돌아왔다면 이미 읽은 안내이므로 접어 둔다.
   const [infoOpen, setInfoOpen] = useState(trip.pos === null);
   const street = useMemo(() => spotStreet(spot, city), [spot, city]);
   const doneIds = trip.log.at(-1)!.choiceIds;
 
+  const isDone = (place: StreetPlace) => place.choiceId !== undefined && doneIds.includes(place.choiceId);
+
   const interact = (place: StreetPlace) => {
+    // 닫아 둔 안내판은 그 자리를 다시 누르면 열린다.
+    if (closed) return setClosed(false);
     if (place.exit) {
       ambience.sfx(place.exit.leg.mode === 'walk' ? 'coin' : 'print');
       depart(place.exit.choice?.id ?? null);
@@ -76,9 +81,12 @@ function SpotWalk({ trip, city, spot, sky, menu }: { trip: Trip; city: City; spo
         label={`${spot.name} 거리`}
         onNear={(place) => {
           setNear(place);
+          setClosed(false);
           if (place) setInfoOpen(false);
         }}
         onInteract={interact}
+        // 볼일이 끝난 안내판은 다시 걷기 시작하면 길을 비켜 준다.
+        onWalk={() => near && isDone(near) && setClosed(true)}
         onFirstMove={() => setInfoOpen(false)}
       />
       <Hud>
@@ -88,14 +96,26 @@ function SpotWalk({ trip, city, spot, sky, menu }: { trip: Trip; city: City; spo
           </NamePlate>
           {menu}
         </HudTop>
-        <div aria-live="polite" className="mt-auto flex min-h-0 justify-end">
-          {near && (
-            <div className="pointer-events-auto w-full max-w-[25rem] overflow-y-auto rounded-[18px] shadow-2xl [scrollbar-width:thin] max-sm:max-h-[44dvh] max-sm:max-w-none">
-              <PlacePanel key={near.id} place={near} trip={trip} city={city} spot={spot} onGo={() => interact(near)} />
+        {/* 가로로 든 휴대폰에서는 위아래가 모자라므로 오른쪽에 세로로 길게 편다 */}
+        <div aria-live="polite" className="mt-auto flex min-h-0 justify-end short:absolute short:top-3 short:right-5 short:bottom-[4.75rem] short:z-20 short:w-[27rem] short:items-end">
+          {near && !closed && (
+            <div className="pointer-events-auto relative flex max-h-full min-h-0 w-full max-w-[25rem] flex-col max-sm:max-w-none short:max-w-none short:flex-row-reverse short:gap-2">
+              <button
+                type="button"
+                onClick={() => setClosed(true)}
+                aria-label="안내판 닫기"
+                className="mb-2 flex min-h-11 shrink-0 items-center gap-1.5 self-end rounded-xl bg-ink/90 px-3.5 font-bold text-white shadow-lg hover:bg-ink"
+              >
+                닫기
+                <CloseIcon className="size-5" />
+              </button>
+              <div className="min-h-0 touch-pan-y overflow-y-auto overscroll-contain rounded-[18px] shadow-2xl [scrollbar-width:thin] max-sm:max-h-[42dvh] short:flex-1">
+                <PlacePanel key={near.id} place={near} trip={trip} city={city} spot={spot} onGo={() => interact(near)} />
+              </div>
             </div>
           )}
         </div>
-        <nav aria-label="이 거리에 있는 곳" className="flex shrink-0 gap-2 overflow-x-auto [scrollbar-width:none] sm:flex-wrap">
+        <nav aria-label="이 거리에 있는 곳" className="flex shrink-0 gap-2 overflow-x-auto [scrollbar-width:none] sm:flex-wrap short:mt-auto short:flex-nowrap">
           {street.places.map((place) => (
             <button
               key={place.id}
@@ -207,6 +227,7 @@ function OfferPanel({ trip, city, choice, onGo }: { trip: Trip; city: City; choi
 
 function ResultPanel({ trip, city, choice }: { trip: Trip; city: City; choice: Choice }) {
   const arrivedAt = trip.log.at(-1)!.arrivedAt;
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const receipt =
     choice.items.length > 0 ? trip.docs.findLast((d) => d.kind === 'receipt' && d.at >= arrivedAt && d.items[0]?.name === choice.items[0].name) : undefined;
   return (
@@ -225,9 +246,15 @@ function ResultPanel({ trip, city, choice }: { trip: Trip; city: City; choice: C
         )}
       </div>
       {receipt && (
-        <div className="anim-print mx-auto w-full max-w-80 drop-shadow-lg">
-          <Receipt doc={receipt} city={city} />
-        </div>
+        <>
+          {/* 작은 화면에서는 영수증이 거리를 가리지 않도록 접어 둔다 */}
+          <button type="button" aria-expanded={receiptOpen} onClick={() => setReceiptOpen(!receiptOpen)} className="btn btn-ghost hidden w-full compact:flex">
+            {receiptOpen ? '영수증 접기' : `영수증 보기 (${money(receipt.total, city.currency)})`}
+          </button>
+          <div className={`anim-print mx-auto w-full max-w-80 drop-shadow-lg ${receiptOpen ? '' : 'compact:hidden'}`}>
+            <Receipt doc={receipt} city={city} />
+          </div>
+        </>
       )}
     </section>
   );

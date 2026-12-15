@@ -15,6 +15,8 @@ export type AmbienceId =
   | 'airport'
   | 'cabin'
   | 'train'
+  | 'metro'
+  | 'bus'
   | 'walk'
   | 'road'
   | 'boat'
@@ -96,6 +98,7 @@ export interface Spot {
   roman: string;
   area: string;
   scene: SceneId;
+  /** soundscapes.ts에 이 장소만의 소리가 없을 때 대신 쓰는 소리 */
   ambience: AmbienceId;
   /** src/assets/spots/ 아래의 사진 경로(확장자 제외). 파일이 없으면 SVG 풍경이 대신 보인다. */
   image: string;

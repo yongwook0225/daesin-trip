@@ -1,4 +1,4 @@
-import type { AmbienceId, Currency, TransitMode } from '../data/types';
+import type { Currency, TransitMode } from '../data/types';
 
 export function money(amount: number, currency: Currency): string {
   return `${currency.symbol}${amount.toLocaleString('ko-KR')}`;
@@ -26,14 +26,6 @@ export const MODE_LABEL: Record<TransitMode, string> = {
   boat: '배',
 };
 
-export const MODE_AMBIENCE: Record<TransitMode, AmbienceId> = {
-  walk: 'walk',
-  train: 'train',
-  metro: 'train',
-  bus: 'road',
-  taxi: 'road',
-  boat: 'boat',
-};
 
 /** 받침에 맞는 조사 "로/으로"를 붙인다. 받침이 없거나 ㄹ이면 "로"다. */
 export function toward(name: string): string {

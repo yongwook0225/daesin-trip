@@ -41,10 +41,13 @@ export function TopBar({ cityId, onOpenArchive }: { cityId: string; onOpenArchiv
             aria-pressed={sound}
             aria-label="배경 소리"
             onClick={() => updateSettings({ sound: !sound })}
-            className={`flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2.5 font-semibold hover:bg-white/10 ${sound ? 'text-signal' : ''}`}
+            className={`flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2.5 font-semibold hover:bg-white/10 max-sm:flex-col max-sm:gap-1 max-sm:px-1 ${sound ? 'text-signal' : ''}`}
           >
-            <SoundIcon on={sound} className="size-6" />
-            <span className="max-sm:hidden">소리 {sound ? '켜짐' : '꺼짐'}</span>
+            <SoundIcon on={sound} className="size-6 max-sm:size-5" />
+            <span className="max-sm:text-[11px] max-sm:leading-none">
+              <span className="max-sm:hidden">소리 </span>
+              {sound ? '켜짐' : '꺼짐'}
+            </span>
           </button>
           <button
             type="button"

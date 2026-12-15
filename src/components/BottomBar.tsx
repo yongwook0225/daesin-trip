@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import type { AmbienceId } from '../data/destinations';
 import { useTripStore, type Settings } from '../store/useTripStore';
-import { AMBIENCE_LABEL, SKY_LABEL } from '../utils/timeAndSound';
+import { SOUNDSCAPES } from '../utils/soundscapes';
+import { SKY_LABEL } from '../utils/timeAndSound';
 
 const SKY_OPTIONS: { id: Settings['sky']; label: string }[] = [
   { id: 'auto', label: '현지 시각 그대로' },
   ...(['dawn', 'day', 'dusk', 'night'] as const).map((id) => ({ id, label: SKY_LABEL[id] })),
 ];
 
-export function BottomBar({ scene }: { scene: AmbienceId }) {
+export function BottomBar({ scene }: { scene: string }) {
   return (
     <footer className="mx-auto w-full max-w-6xl px-4 pb-8 sm:px-6">
       <SettingsPanel scene={scene} />
@@ -17,7 +17,7 @@ export function BottomBar({ scene }: { scene: AmbienceId }) {
 }
 
 /** 하늘과 소리 설정, 여행 그만두기. 3D 화면에서는 설정 단추 안에 들어간다. */
-export function SettingsPanel({ scene }: { scene: AmbienceId }) {
+export function SettingsPanel({ scene }: { scene: string }) {
   const settings = useTripStore((s) => s.settings);
   const updateSettings = useTripStore((s) => s.updateSettings);
   const reset = useTripStore((s) => s.reset);
@@ -44,9 +44,13 @@ export function SettingsPanel({ scene }: { scene: AmbienceId }) {
           ))}
         </select>
       </label>
+      <label className="flex min-h-10 items-center gap-2 font-semibold">
+        <input type="checkbox" checked={settings.sound} onChange={(e) => updateSettings({ sound: e.target.checked })} className="size-5 accent-signal" />
+        배경 소리
+      </label>
       {settings.sound && (
-        <label className="flex items-center gap-2 font-semibold">
-          소리: {AMBIENCE_LABEL[scene]}
+        <label className="flex flex-wrap items-center gap-2">
+          {SOUNDSCAPES[scene].label}
           <input
             type="range"
             min={0}

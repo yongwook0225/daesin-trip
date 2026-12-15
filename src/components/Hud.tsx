@@ -24,7 +24,7 @@ interface NamePlateProps {
 /** 왼쪽 위의 지명 안내판. 걷기 시작하면 접힌다. */
 export function NamePlate({ title, sub, tag, city, open, onToggle, children }: NamePlateProps) {
   return (
-    <section className="pointer-events-auto w-full max-w-[25rem] min-w-0 overflow-hidden rounded-2xl shadow-xl max-sm:max-w-none">
+    <section className="pointer-events-auto w-full max-w-[25rem] min-w-0 overflow-hidden rounded-2xl shadow-xl max-sm:max-w-none short:max-w-[15rem]">
       <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-stretch bg-paper text-left text-paper-text">
         <span className="min-w-0 flex-1 px-4 py-2.5">
           <span className="block text-xl leading-tight font-extrabold tracking-tight sm:text-2xl">{title}</span>

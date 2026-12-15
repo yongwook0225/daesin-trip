@@ -18,6 +18,8 @@ export interface WalkEvents {
   onEnd: () => void;
   onStep: () => void;
   onFirstMove: () => void;
+  /** 서 있다가 걷기 시작할 때마다 */
+  onWalk: () => void;
 }
 
 export interface WalkOptions {
@@ -164,6 +166,7 @@ export function createWalk({ map, city, sky, seed, start, doneIds, events }: Wal
 
     const isMoving = speed > 0.3;
     if (isMoving) {
+      if (!moving) events().onWalk?.();
       if (!moved) {
         moved = true;
         events().onFirstMove?.();
