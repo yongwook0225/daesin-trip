@@ -40,6 +40,12 @@ export const CloseIcon = (p: IconProps) => (
   </Svg>
 );
 
+export const BackIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M20 12H5M11 6l-6 6 6 6" />
+  </Svg>
+);
+
 export const ArrowIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M4 12h15M13 6l6 6-6 6" />
