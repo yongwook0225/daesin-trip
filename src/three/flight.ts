@@ -69,7 +69,7 @@ export function createFlight({ city, sky, progress }: { city: City; sky: SkyPhas
       const a = rr() * Math.PI * 2;
       const d = 160 + rr() * 640;
       const [x, zz] = [Math.cos(a) * d, Math.sin(a) * d];
-      if (Math.abs(x) < 70) continue;
+      if (Math.abs(x) < 70 || (x > 0 && x < 148 && zz > -175 && zz < 140)) continue; // 활주로와 터미널 자리
       k.ball(x, 3, zz, 7 + rr() * 6, palette.lit ? '#264b3b' : '#5c9457', [1, 0.7, 1], 'solid', true);
     }
     const g = k.build();

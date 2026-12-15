@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Rect } from '../utils/street';
 import type { SkyPhase } from '../utils/timeAndSound';
 
 /**
@@ -121,6 +122,8 @@ const tmpVec = new THREE.Vector3();
 export class Kit {
   readonly group = new THREE.Group();
   readonly lamps: Lamp[] = [];
+  /** 사람 몸 높이에 걸리는 조각들의 바닥 면적. 걸어서 통과하지 못한다. */
+  readonly solids: Rect[] = [];
   readonly lit: boolean;
   private buckets: Record<Layer, Bucket> = {
     solid: { position: [], color: [] },
@@ -153,11 +156,19 @@ export class Kit {
     const p = geometry.getAttribute('position');
     const { position, color: colors } = this.buckets[layer];
     tmpColor.set(color);
+    let [x0, y0, z0, x1, y1, z1] = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
     for (let i = 0; i < p.count; i++) {
       tmpVec.fromBufferAttribute(p, i).applyMatrix4(m);
       position.push(tmpVec.x, tmpVec.y, tmpVec.z);
       colors.push(tmpColor.r, tmpColor.g, tmpColor.b);
+      x0 = Math.min(x0, tmpVec.x);
+      x1 = Math.max(x1, tmpVec.x);
+      y0 = Math.min(y0, tmpVec.y);
+      y1 = Math.max(y1, tmpVec.y);
+      z0 = Math.min(z0, tmpVec.z);
+      z1 = Math.max(z1, tmpVec.z);
     }
+    if (y1 > 0.35 && y0 < 1.5) this.solids.push({ x0, x1, z0, z1 });
   }
 
   private shape(g: THREE.BufferGeometry, pos: [number, number, number], size: [number, number, number], rot: [number, number, number], color: string, layer: Layer) {

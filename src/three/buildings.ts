@@ -87,10 +87,10 @@ export function shophouse(k: Kit, w: number, r: Rand, th: boolean, floors = 2 + 
     const color = pick(SIGN_COLORS, r);
     const x = side * (inner / 2 - 0.35);
     if (th) {
-      k.sign(text, x, 5.2, 0.95, 1.7, 0.75, { bg: color, both: true }, Math.PI / 2);
+      k.sign(text, x, 6.15, 0.95, 1.7, 0.75, { bg: color, both: true }, Math.PI / 2);
     } else {
       const len = [...text].length * 0.82 + 0.3;
-      k.sign(text, x, 4 + len / 2, 0.62, 0.95, len, { bg: color, stacked: true, both: true }, Math.PI / 2);
+      k.sign(text, x, 5.45 + len / 2, 0.62, 0.95, len, { bg: color, stacked: true, both: true }, Math.PI / 2);
     }
     k.lamp(x, 4.6, 1.1, color, 0.5, 0);
   }
@@ -180,7 +180,7 @@ export function tower(k: Kit, w: number, r: Rand, h = 30 + r() * 34) {
   // 로비
   k.box(0, 0, -0.3, inner - 0.6, 4, 0.2, k.lit ? '#ffe6b8' : '#a8c6d3', k.lit ? 'glow' : 'solid');
   for (let c = 0; c <= 4; c++) k.box(-inner / 2 + 0.4 + ((inner - 0.8) / 4) * c, 0, 0, 0.5, 4.6, 0.5, frame);
-  k.box(0, 4.1, 0.6, inner, 0.35, 2, frame);
+  k.box(0, 4.1, 0.6, inner * 0.3, 0.35, 2, frame); // 나무와 부딪히지 않게 현관 위에만
   k.lamp(0, 3.2, 1.2, '#ffe0b0', 0.8, 0);
   k.box(0, h, -d / 2, inner * 0.6, 2.2, d * 0.5, frame);
   if (k.lit) k.lamp(0, h + 3, -d / 2, '#ff4a3a', 0.1, 3);

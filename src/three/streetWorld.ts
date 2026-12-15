@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { City } from '../data/types';
-import { sideOpening, type Lot, type StreetMap, type StreetPlace } from '../utils/street';
+import { sideOpening, type Lot, type Rect, type StreetMap, type StreetPlace } from '../utils/street';
 import { bench, bus, car, farCity, pick, shophouse, streetLamp, tower, vending, woodHouse } from './buildings';
 import { Kit, rng, type Palette3D } from './kit';
 import { drawLandmark } from './landmarks';
@@ -15,7 +15,10 @@ export interface StreetModel {
 
 const face = (side: -1 | 1) => (side === 1 ? -Math.PI / 2 : Math.PI / 2);
 
-/** 평면도를 입체 거리로 세운다. */
+/** 가로등이나 전봇대처럼 길가에 세운 것. 서로 겹치지 않게 자리를 기록한다. */
+type Curb = { side: -1 | 1; z: number }[];
+
+/** 평면도를 입체 거리로 세우고, 물건이 막는 자리를 평면도에 적어 넣는다. */
 export function buildStreet(map: StreetMap, city: City, palette: Palette3D, seed: number): StreetModel {
   const k = new Kit(palette);
   const r = rng(seed * 131 + 17);
@@ -25,7 +28,8 @@ export function buildStreet(map: StreetMap, city: City, palette: Palette3D, seed
 
   ground(k, map);
 
-  for (const lot of map.lots) fillLot(k, map, lot, r, th);
+  const curb: Curb = [];
+  for (const lot of map.lots) fillLot(k, map, lot, r, th, curb);
 
   if (theme === 'airport') hall(k, map);
 
@@ -53,15 +57,16 @@ export function buildStreet(map: StreetMap, city: City, palette: Palette3D, seed
     else if (zone?.at !== 'end' && zone?.scene !== 'kaminarimon') {
       for (let x = -wide / 2 + 5; x < wide / 2; x += 10) k.at(x, 0, -length - 9, 0, () => blockFront(k, theme, r, th));
     }
-    const skylineFar = zone?.at === 'end' ? zone.z - zone.depth - 30 : -length - 30;
+    const skylineFar = zone?.at === 'end' ? zone.z - zone.depth - 30 : zone?.scene === 'kaminarimon' ? Math.min(-length - 30, zone.z - 115) : -length - 30;
     farCity(k, r, 0, -length / 2, 85, 200, 70, theme === 'park' || th ? 34 : 46, (x, z) => {
       if (Math.abs(x) < 46 && z > skylineFar && z < 45) return false;
       // 길 끝 랜드마크의 배경은 비워서 윤곽이 또렷하게 보이게 한다.
       return !(zone?.at === 'end' && Math.abs(x) < 40 && z < 0);
     });
-    if (!th || theme === 'shops' || theme === 'alley') cables(k, map);
+    if (!th || theme === 'shops' || theme === 'alley') cables(k, map, curb);
   }
 
+  map.props = propsOf(map, k.solids);
   const group = k.build();
   const markers = new Map<string, THREE.Object3D>();
   const gem = new THREE.OctahedronGeometry(0.3);
@@ -80,6 +85,17 @@ export function buildStreet(map: StreetMap, city: City, palette: Palette3D, seed
   return { group, kit: k, animate, markers };
 }
 
+/** 걸어 다니는 자리에 걸치는 것만 남기고, 더 큰 조각에 덮이는 것은 뺀다. */
+function propsOf(map: StreetMap, solids: Rect[]): Rect[] {
+  const touching = solids.filter((s) => map.walk.some((w) => s.x1 > w.x0 && s.x0 < w.x1 && s.z1 > w.z0 && s.z0 < w.z1));
+  const size = (s: Rect) => (s.x1 - s.x0) * (s.z1 - s.z0);
+  const kept: Rect[] = [];
+  for (const s of touching.sort((a, b) => size(b) - size(a))) {
+    if (!kept.some((o) => s.x0 >= o.x0 - 0.02 && s.x1 <= o.x1 + 0.02 && s.z0 >= o.z0 - 0.02 && s.z1 <= o.z1 + 0.02)) kept.push(s);
+  }
+  return kept;
+}
+
 /* ---------- 바닥 ---------- */
 
 function ground(k: Kit, map: StreetMap) {
@@ -90,12 +106,15 @@ function ground(k: Kit, map: StreetMap) {
   if (canal) {
     plate(260, canal.z - 2);
     plate(canal.z - canal.depth + 2, -length - 260);
+    // 물가의 축대
+    for (const z of [canal.z - 2.5, canal.z - canal.depth + 2.5]) k.box(0, -3.4, z, 560, 3, 1.1, '#8f897d');
   } else plate(260, -length - 260);
 
   const strip = (x: number, w: number, z1: number, z0: number, y: number, color: string) => {
     if (z1 - z0 > 0.1) k.box(x, 0, (z1 + z0) / 2, w, y, z1 - z0, color);
   };
-  const runs: [number, number][] = zone && zone.at === 'through' && (zone.scene === 'canal' || zone.scene === 'crossing') ? [[14, zone.z], [zone.z - zone.depth, -length - 5]] : [[14, -length - 5]];
+  const bridge = canal ? 2 : 0; // 다리 상판과 맞닿는 데까지 길을 깐다
+  const runs: [number, number][] = zone && zone.at === 'through' && (zone.scene === 'canal' || zone.scene === 'crossing') ? [[14, zone.z - bridge], [zone.z - zone.depth + bridge, -length - 5]] : [[14, -length - 5]];
   for (const [z1, z0] of runs) {
     if (theme === 'airport') {
       strip(0, half * 2, z1, z0, 0.01, '#d9dcdb');
@@ -140,7 +159,7 @@ function blockFront(k: Kit, theme: StreetMap['theme'], r: () => number, th: bool
   else shophouse(k, 10, r, th);
 }
 
-function fillLot(k: Kit, map: StreetMap, lot: Lot, r: () => number, th: boolean) {
+function fillLot(k: Kit, map: StreetMap, lot: Lot, r: () => number, th: boolean, curb: Curb) {
   const { theme, half } = map;
   if (theme === 'airport') return;
   const span = lot.z1 - lot.z0;
@@ -156,7 +175,7 @@ function fillLot(k: Kit, map: StreetMap, lot: Lot, r: () => number, th: boolean)
       if (theme === 'shops') return shophouse(k, w, r, th, w < 4 ? 2 : undefined);
       if (theme === 'towers') {
         tower(k, w, r);
-        if (w > 6) k.tree(-w * 0.28, 1.1, 5 + r() * 1.5, pick(leaves, r));
+        if (w > 11) k.tree(-w * 0.3, 1.5, 4.8 + r() * 1, pick(leaves, r));
         return;
       }
       if (theme === 'park') {
@@ -181,17 +200,29 @@ function fillLot(k: Kit, map: StreetMap, lot: Lot, r: () => number, th: boolean)
     });
   }
 
-  // 길가 소품
+  // 길가 소품. 기둥은 차양과 발코니를 뚫지 않도록 건물과 건물 사이에 세운다.
+  const posts = (gap: number) => {
+    const list: number[] = [];
+    for (let i = 0; i <= n; i++) {
+      const z = lot.z1 - w * i + (i === 0 ? -0.15 : i === n ? 0.15 : 0);
+      if (z > 8 || map.blocks.some((b) => z > b.z0 - 0.3 && z < b.z1 + 0.3 && Math.abs(lot.side * half - (b.x0 + b.x1) / 2) < 2) || curb.some((c) => c.side === lot.side && Math.abs(c.z - z) < gap)) continue;
+      list.push(z);
+      curb.push({ side: lot.side, z });
+    }
+    return list;
+  };
   if (theme === 'shops' || theme === 'towers') {
-    for (let z = lot.z1 - 3; z > lot.z0 + 2; z -= 12) streetLamp(k, lot.side * (half - 0.35), z, (-lot.side) as 1 | -1);
-    if (theme === 'shops' && span > 5 && !th) vending(k, lot.side * (half - 0.45), lot.z1 - span * 0.5, face(lot.side), pick(['#d8352a', '#f4f6f7', '#2c62b5'], r));
-    if (theme === 'towers' && span > 10) car(k, lot.side * (half - 3.8), lot.z1 - span * 0.6, lot.side === 1 ? Math.PI : 0, pick(['#e8eaeb', '#2b2f37', '#8c1f26', '#3b5f8f'], r));
+    for (const z of posts(10)) streetLamp(k, lot.side * (half - 0.35), z, (-lot.side) as 1 | -1);
+    if (theme === 'shops' && span > 5 && !th) vending(k, lot.side * (half - 0.45), lot.z1 - w * Math.floor(n / 2) - 0.95, face(lot.side), pick(['#d8352a', '#f4f6f7', '#2c62b5'], r));
+    if (theme === 'towers' && span > 10) car(k, lot.side * (half - 3.8), lot.z1 - span * 0.6, lot.side === 1 ? 0 : Math.PI, pick(['#e8eaeb', '#2b2f37', '#8c1f26', '#3b5f8f'], r));
   } else if (theme === 'temple' || theme === 'park') {
-    for (let z = lot.z1 - 4; z > lot.z0 + 1; z -= 11) {
-      k.cyl(lot.side * (half - 0.4), 0, z, 0.08, 0.12, 2.7, '#4a4038', 8);
-      k.box(lot.side * (half - 0.4), 2.7, z, 0.42, 0.5, 0.42, k.lit ? '#ffdf9e' : '#efe6d0', k.lit ? 'glow' : 'solid');
-      k.taper(lot.side * (half - 0.4), 3.2, z, 0.1, 0.7, 0.3, '#4a4038');
-      k.lamp(lot.side * (half - 0.4), 2.9, z, '#ffc980', 1, 3.2);
+    // 나카미세의 등은 가게 처마보다 앞에 선다.
+    const x = lot.side * (half - (theme === 'temple' && !th ? 1.3 : 0.4));
+    for (const z of posts(9)) {
+      k.cyl(x, 0, z, 0.08, 0.12, 2.7, '#4a4038', 8);
+      k.box(x, 2.7, z, 0.42, 0.5, 0.42, k.lit ? '#ffdf9e' : '#efe6d0', k.lit ? 'glow' : 'solid');
+      k.taper(x, 3.2, z, 0.1, 0.7, 0.3, '#4a4038');
+      k.lamp(x, 2.9, z, '#ffc980', 1, 3.2);
     }
   }
 }
@@ -211,9 +242,8 @@ function stall(k: Kit, w: number, r: () => number, i: number) {
 }
 
 /** 전봇대와 처진 전깃줄, 골목 위의 등 */
-function cables(k: Kit, map: StreetMap) {
+function cables(k: Kit, map: StreetMap, curb: Curb) {
   const { half, length, theme, zone } = map;
-  const skip = (z: number) => zone !== null && zone.at === 'through' && z < zone.z + 1 && z > zone.z - zone.depth - 1;
   if (theme === 'alley') {
     for (let z = 2; z > -length; z -= 5.5) {
       k.wire([-half, 4.4, z], [half, 4.4, z - 1.2], 0.5);
@@ -222,12 +252,22 @@ function cables(k: Kit, map: StreetMap) {
     return;
   }
   if (theme !== 'shops') return;
+  // 전봇대는 가게 앞이나 역 입구를 가리지 않게 건물 사이에만 세운다.
+  const walled = (side: -1 | 1, z: number) => map.lots.some((l) => l.side === side && z < l.z1 - 0.1 && z > l.z0 + 0.1);
+  const ideal = 7.5;
+  const gaps = map.lots
+    .filter((l) => l.side === 1)
+    .flatMap((l) => {
+      const n = Math.max(1, Math.round((l.z1 - l.z0) / ideal));
+      return Array.from({ length: n + 1 }, (_, i) => l.z1 - ((l.z1 - l.z0) / n) * i + (i === 0 ? -0.2 : i === n ? 0.2 : 0));
+    })
+    .filter((z) => z < 8 && z > -length && !curb.some((c) => c.side === 1 && Math.abs(c.z - z) < 1));
+  const blocked = (z: number) => zone?.at === 'through' && z < zone.z && z > zone.z - zone.depth;
   let prev: number | null = null;
-  for (let z = 6; z > -length; z -= 17) {
-    if (skip(z)) {
-      prev = null;
-      continue;
-    }
+  for (const z of gaps) {
+    if (prev !== null && prev - z < 13) continue;
+    if (prev !== null && (prev - z > 34 || (zone?.at === 'through' && prev >= zone.z && z <= zone.z - zone.depth) || blocked(z))) prev = null;
+    if (blocked(z)) continue;
     const x = half - 0.25;
     k.cyl(x, 0, z, 0.13, 0.19, 9.4, '#8b867d', 8);
     k.box(x, 8.5, z, 1.9, 0.12, 0.12, '#59554e');
@@ -236,8 +276,8 @@ function cables(k: Kit, map: StreetMap) {
     if (prev !== null) {
       for (const [dx, y] of [[-0.8, 8.65], [0.1, 8.65], [0.8, 8.65], [-0.5, 7.85], [0.5, 7.85], [0, 7.1]]) k.wire([x + dx, y, prev], [x + dx, y, z], 0.55);
     }
-    k.wire([x, 7.6, z], [-half, 6.6, z - 5], 0.5);
-    k.wire([x, 8.5, z], [-half, 7.4, z + 4], 0.6);
+    if (walled(-1, z - 5)) k.wire([x, 7.6, z], [-half, 6.3, z - 5], 0.5);
+    if (walled(-1, z + 4)) k.wire([x, 8.5, z], [-half, 6.4, z + 4], 0.6);
     prev = z;
   }
 }
@@ -252,21 +292,25 @@ function hall(k: Kit, map: StreetMap) {
   const H = 9;
   const white = k.lit ? '#c9cfd6' : '#eef1f1';
   // 왼쪽은 활주로가 보이는 유리벽
-  k.box(-half - 0.2, 0.1, mid, 0.12, H, z1 - z0, k.lit ? '#3d5a86' : '#cfe8f2', 'glass');
+  const leftGaps = map.places.filter((p) => p.side === -1);
+  const doorway = (z: number, room = 0.2) => leftGaps.some((p) => Math.abs(p.z - z) < p.width / 2 + room);
+  for (const [a, b] of spans(z1, z0, leftGaps.map((p) => [p.z + p.width / 2, p.z - p.width / 2]))) {
+    k.box(-half - 0.2, 0.1, (a + b) / 2, 0.12, H, a - b, k.lit ? '#3d5a86' : '#cfe8f2', 'glass');
+    for (const y of [2.6, 5.4]) k.box(-half - 0.2, y, (a + b) / 2, 0.2, 0.12, a - b, white);
+    for (const z of [a, b]) k.box(-half - 0.2, 0, z, 0.35, H, 0.35, white);
+  }
   for (let z = z1; z >= z0; z -= 4) {
-    k.box(-half - 0.2, 0, z, 0.35, H, 0.35, white);
+    if (!doorway(z)) k.box(-half - 0.2, 0, z, 0.35, H, 0.35, white);
     // 나무처럼 갈라지는 지붕 기둥
-    if (Math.round((z1 - z) / 4) % 3 === 1) for (const dx of [2.5, 6]) k.beam([-half, 3.5, z], [-half + dx, H, z], 0.24, white);
+    if (Math.round((z1 - z) / 4) % 3 === 1 && !doorway(z, 1)) for (const dx of [2.5, 6]) k.beam([-half, 3.5, z], [-half + dx, H, z], 0.24, white);
     k.beam([-half - 0.2, H, z], [0, H + 2, z], 0.3, white);
     k.beam([0, H + 2, z], [half + 0.4, H, z], 0.3, white);
   }
-  for (const y of [2.6, 5.4]) k.box(-half - 0.2, y, mid, 0.2, 0.12, z1 - z0, white);
   for (const s of [-1, 1]) k.box(s * half * 0.5, H + 1.05, mid, half + 0.6, 0.18, z1 - z0, '#e3d3b6', 'solid', [0, 0, -s * 0.197]);
   // 오른쪽 벽: 출구를 뺀 나머지
   const gaps = map.places.filter((p) => p.side === 1).map((p) => [p.z + p.width / 2, p.z - p.width / 2]);
   wallRun(k, half, z1, z0, gaps, H, white);
-  const leftGaps = map.places.filter((p) => p.side === -1);
-  for (const p of leftGaps) k.box(-half - 0.6, 0, p.z, 0.5, H, p.width, white);
+  for (const p of leftGaps) k.box(-half - 0.3, 7, p.z, 0.4, H - 7, p.width, white);
   k.box(0, 0, z1, half * 2 + 1, H + 2, 0.4, white);
   k.box(0, 0, z0, half * 2 + 1, H + 2, 0.4, white);
   k.sign('환영합니다  ようこそ  WELCOME', 0, 5.6, z0 + 0.3, 13, 1.6, { bg: '#11141b', fg: '#ffc61a', bright: true });
@@ -281,6 +325,7 @@ function hall(k: Kit, map: StreetMap) {
   // 의자와 수하물
   for (let i = 0; i < 3; i++) {
     const z = -4 - i * 8;
+    if (leftGaps.some((p) => Math.abs(p.z - z) < p.width / 2 + 2.4)) continue; // 가게 앞은 비워 둔다
     k.box(-half + 2.4, 0.35, z, 0.6, 0.1, 4, '#2c5f8f');
     k.box(-half + 2.1, 0.5, z, 0.1, 0.6, 4, '#2c5f8f');
     for (const dz of [-1.6, 1.6]) k.box(-half + 2.4, 0, z + dz, 0.5, 0.36, 0.1, '#777f86');
@@ -292,7 +337,8 @@ function hall(k: Kit, map: StreetMap) {
   for (let z = 6; z > z0; z -= 9) k.lamp(0, 6, z, '#fff0d6', 1.5, 0);
 }
 
-function wallRun(k: Kit, x: number, z1: number, z0: number, gaps: number[][], H: number, color: string) {
+/** z1에서 z0까지에서 gaps를 뺀 나머지 구간 */
+function spans(z1: number, z0: number, gaps: number[][]): [number, number][] {
   let cursor = z1;
   const runs: [number, number][] = [];
   for (const [near, far] of [...gaps].sort((a, b) => b[0] - a[0])) {
@@ -300,7 +346,11 @@ function wallRun(k: Kit, x: number, z1: number, z0: number, gaps: number[][], H:
     cursor = far;
   }
   if (cursor > z0) runs.push([cursor, z0]);
-  for (const [a, b] of runs) {
+  return runs;
+}
+
+function wallRun(k: Kit, x: number, z1: number, z0: number, gaps: number[][], H: number, color: string) {
+  for (const [a, b] of spans(z1, z0, gaps)) {
     k.box(x + 0.3, 0, (a + b) / 2, 0.4, H, a - b, color);
     k.box(x + 0.05, 0, (a + b) / 2, 0.1, 1.1, a - b, '#8f979c');
     for (let z = a - 2.4; z > b + 1.5; z -= 4.4) {
@@ -370,7 +420,8 @@ function shop(k: Kit, place: StreetPlace, city: City, r: () => number, narrow: b
   k.box(w * 0.3, 0.5, 0.2, 1.1, 1.8, 0.08, k.lit ? '#ffe9bd' : '#a7c3cf', k.lit ? 'glow' : 'solid');
   // 차양
   for (let i = 0; i < 12; i++) k.box(-w * 0.46 + (w * 0.92 * (i + 0.5)) / 12, 2.85, 0.85, (w * 0.92) / 12, 0.07, 1.7, i % 2 ? '#fbf7ec' : accent, 'solid', [0.3, 0, 0]);
-  k.sign(place.label, 0, 3.95, 0.12, w - 0.8, 1.1, { bg: accent, bright: true });
+  // 좁은 골목에서는 옆으로 튀어나온 간판과 겹치지 않게 줄인다.
+  k.sign(place.label, narrow ? w * 0.08 : 0, 3.95, 0.12, narrow ? w * 0.7 : w - 0.8, 1.1, { bg: accent, bright: true });
   if (place.sub) k.sign(place.sub, w * 0.3, 2.35, 0.34, 1.35, 0.5, { bg: '#fffaf0', fg: '#1a2126', border: accent });
   for (const x of [-w * 0.25, w * 0.25]) k.window(x, h - 2.1, 0.04, 1.7, 1.3, true);
   for (const x of [-w * 0.42, w * 0.42]) k.lantern(x, 2.2, 1.5, 0.24, '#e8432a', true);

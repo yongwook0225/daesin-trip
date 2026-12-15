@@ -12,6 +12,9 @@ import { Person, TRAVELER, randomLook } from './people';
 /** 경유지 사이의 거리(m). 실제 축척이 아니라 속도감을 위한 값이다. */
 const GAP: Record<TransitMode, number> = { train: 120, metro: 90, bus: 70, taxi: 80, boat: 34, walk: 20 };
 
+/** 일본과 태국은 차가 왼쪽으로 다닌다. -z로 달릴 때 왼쪽은 -x다. */
+const LANE = -1.9;
+
 /** 경유지마다 속도를 줄였다가 다시 낸다. */
 export function rideDistance(progress: number, segments: number, gap: number): number {
   const at = Math.min(segments - 1e-6, Math.max(0, progress) * segments);
@@ -58,22 +61,26 @@ export function createRide({ leg, startedAt, durationMs, city, sky, target, seed
 
   const z1 = 110;
   const z0 = -total - 130;
+  const ending = !underground && LANDMARKS[target.scene].at === 'end';
+  const aside = mode === 'boat' ? -40 : mode === 'train' ? -48 : 0;
+  const beyond = mode === 'boat' ? -total + 8 : -total - (mode === 'train' ? 18 : 60);
+  /** 목적지 랜드마크가 들어설 자리 */
+  const reserved = (x: number, z: number) => ending && (mode === 'train' ? x < -26 && Math.abs(z - beyond) < 50 : mode !== 'boat' && z < beyond + 6);
+
   if (mode === 'boat') river(k, r, z1, z0, total, stops, th);
   else if (underground) tunnel(k, z1, z0, stops, gap, city.ink, addPerson);
-  else if (mode === 'train') railway(k, r, z1, z0, stops, gap, city, th, addPerson, leg.from.includes('공항') && city.id === 'osaka', leg.line.includes('BTS'));
-  else road(k, r, z1, z0, stops, gap, city, th);
+  else if (mode === 'train') railway(k, r, z1, z0, stops, gap, city, th, addPerson, leg.from.includes('공항') && city.id === 'osaka', leg.line.includes('BTS'), reserved);
+  else road(k, r, z1, z0, stops, gap, city, th, reserved);
 
   // 배와 지상 열차는 목적지의 랜드마크가 앞에서 다가온다.
-  if (!underground && LANDMARKS[target.scene].at === 'end') {
-    const x = mode === 'boat' ? -40 : mode === 'train' ? -48 : 0;
-    const z = mode === 'boat' ? -total + 8 : -total - (mode === 'train' ? 18 : 60);
-    live.position.set(x, 0, z);
-    k.at(x, 0, z, mode === 'taxi' || mode === 'bus' ? 0 : Math.PI / 2, () =>
+  if (ending) {
+    live.position.set(aside, 0, beyond);
+    k.at(aside, 0, beyond, mode === 'taxi' || mode === 'bus' ? 0 : Math.PI / 2, () =>
       drawLandmark(target.scene, { k, half: 7, depth: LANDMARKS[target.scene].depth, r, th, live, animate }),
     );
   }
   scene.add(k.build(), live);
-  if (palette.lit && !underground && LANDMARKS[target.scene].at === 'end') {
+  if (palette.lit && ending) {
     const flood = new THREE.PointLight('#ffd2a0', 220, 120, 1.35);
     flood.position.set(live.position.x + (mode === 'boat' ? 12 : 0), 17, live.position.z);
     scene.add(flood);
@@ -87,8 +94,8 @@ export function createRide({ leg, startedAt, durationMs, city, sky, target, seed
     train: { yaw: 2.05, pitch: 0.17, distance: 23 },
     metro: { yaw: 2.05, pitch: 0.12, distance: 20 },
     boat: { yaw: 0.75, pitch: 0.2, distance: 13 },
-    taxi: { yaw: 0.45, pitch: 0.24, distance: 9.5 },
-    bus: { yaw: 0.5, pitch: 0.24, distance: 15 },
+    taxi: { yaw: -0.45, pitch: 0.24, distance: 9.5 },
+    bus: { yaw: -0.5, pitch: 0.24, distance: 15 },
     walk: { yaw: 0, pitch: 0.2, distance: 8 },
   }[mode];
   const orbit = new Orbit(home);
@@ -150,7 +157,7 @@ function bank(k: Kit, r: () => number, x: number, side: -1 | 1, z1: number, z0: 
 
 type AddPerson = (x: number, y: number, z: number, ry: number) => void;
 
-function railway(k: Kit, r: () => number, z1: number, z0: number, stops: string[], gap: number, city: City, th: boolean, addPerson: AddPerson, sea: boolean, elevated: boolean) {
+function railway(k: Kit, r: () => number, z1: number, z0: number, stops: string[], gap: number, city: City, th: boolean, addPerson: AddPerson, sea: boolean, elevated: boolean, reserved: (x: number, z: number) => boolean) {
   const mid = (z1 + z0) / 2;
   const len = z1 - z0;
   const shore = -gap * 1.1;
@@ -165,7 +172,9 @@ function railway(k: Kit, r: () => number, z1: number, z0: number, stops: string[
       k.box(0, -8, z, 1.8, 6, 1.8, '#b3b3ac');
       k.box(0, -2.4, z, 8, 1, 2.2, '#b3b3ac');
     }
-    for (let z = z1 - 8; z > z0; z -= 19) car(k, 8 + (z % 2 ? 3 : 0), z, Math.PI, '#e8eaeb');
+    below(() => {
+      for (let z = z1 - 8, i = 0; z > z0; z -= 19, i++) car(k, i % 3 ? 8 : 11.5, z, 0, pick(['#e8eaeb', '#2b2f37', '#8c1f26', '#3b5f8f', '#ee5a9b'], r));
+    });
   }
   if (sea) {
     // 간사이공항 연락교: 바다 위를 달린다
@@ -185,6 +194,7 @@ function railway(k: Kit, r: () => number, z1: number, z0: number, stops: string[
   for (let z = z1; z > z0; z -= 1.5) k.box(0, 0.02, z, 2.6, 0.1, 0.34, '#6a5a4c');
   for (const x of [-0.75, 0.75]) k.box(x, 0.1, mid, 0.09, 0.16, len, '#c3cbd0');
   for (let z = z1 - 8; z > z0; z -= 34) {
+    if (stops.some((_, i) => Math.abs(z + i * gap) < 23)) continue; // 승강장에는 기둥을 세우지 않는다
     k.box(-2.6, 0, z, 0.22, 6.6, 0.22, '#7d868c');
     k.beam([-2.6, 6, z], [0.4, 6, z], 0.12, '#7d868c');
   }
@@ -195,7 +205,7 @@ function railway(k: Kit, r: () => number, z1: number, z0: number, stops: string[
   for (let z = z1; z > z0; z -= 9) if (!inSea(z) && !elevated && r() < 0.8) k.ball(22 + r() * 10, 0.2, z, 1 + r() * 0.8, k.lit ? '#2c5d46' : '#6aa35e', [1, 0.8, 1], 'solid', true);
   below(() => {
     bank(k, r, elevated ? 20 : 46, 1, z1, z0, th, (z) => inSea(z), 0);
-    farCity(k, r, 0, mid, 70, 260, sea ? 30 : 60, elevated ? 70 : 40, (x, z) => Math.abs(x) > 60 && !inSea(z));
+    farCity(k, r, 0, mid, 70, 260, sea ? 30 : 60, elevated ? 70 : 40, (x, z) => Math.abs(x) > 60 && !inSea(z) && !reserved(x, z));
   });
   stops.forEach((name, i) => platform(k, name, -i * gap, city.ink, addPerson, r, 0));
 }
@@ -238,7 +248,7 @@ function tunnel(k: Kit, z1: number, z0: number, stops: string[], gap: number, in
   });
 }
 
-function road(k: Kit, r: () => number, z1: number, z0: number, stops: string[], gap: number, city: City, th: boolean) {
+function road(k: Kit, r: () => number, z1: number, z0: number, stops: string[], gap: number, city: City, th: boolean, reserved: (x: number, z: number) => boolean) {
   const mid = (z1 + z0) / 2;
   const len = z1 - z0;
   k.box(0, -0.4, mid, 500, 0.4, len, k.lit ? '#3a4044' : '#a3a896');
@@ -246,16 +256,15 @@ function road(k: Kit, r: () => number, z1: number, z0: number, stops: string[], 
   for (const s of [-1, 1]) k.box(s * 9, 0, mid, 3, 0.16, len, '#bdb8ad');
   for (let z = z1; z > z0; z -= 7) for (const x of [-3.6, 3.6]) k.box(x, 0.03, z, 0.16, 0.01, 3, '#eef0ee');
   k.box(0, 0.03, mid, 0.14, 0.012, len, '#f2c230');
-  bank(k, r, 12, -1, z1, z0, th, () => false, 0.5);
-  bank(k, r, 12, 1, z1, z0, th, () => false, 0.5);
+  for (const s of [-1, 1] as const) bank(k, r, 12, s, z1, z0, th, (z) => reserved(0, z - 8), 0.5);
   for (let z = z1; z > z0; z -= 24) for (const s of [-1, 1] as const) streetLamp(k, s * 7.9, z, -s as 1 | -1);
-  for (let z = z1; z > z0; z -= 26) car(k, -2 - (r() < 0.5 ? 3.6 : 0), z - r() * 12, 0, pick(['#e8eaeb', '#2b2f37', '#8c1f26', '#3b5f8f', '#e7d23a', '#ee5a9b'], r));
-  farCity(k, r, 0, mid, 50, 240, 60, 60, (x) => Math.abs(x) > 34);
+  for (let z = z1; z > z0; z -= 26) car(k, -LANE + (r() < 0.5 ? 3.6 : 0), z - r() * 12, 0, pick(['#e8eaeb', '#2b2f37', '#8c1f26', '#3b5f8f', '#e7d23a', '#ee5a9b'], r));
+  farCity(k, r, 0, mid, 50, 240, 60, 60, (x, z) => Math.abs(x) > (reserved(x, z) ? 60 : 34));
   stops.forEach((name, i) => {
     const z = -i * gap - 6;
     for (const x of [-7.8, 7.8]) k.box(x, 0, z, 0.4, 7.6, 0.4, '#8b949a');
     k.box(0, 7.4, z, 16, 0.4, 0.4, '#8b949a');
-    k.sign(name, 2.4, 6.2, z + 0.2, Math.min(9, [...name].length * 1 + 1.4), 1.8, { bg: city.ink, border: '#ffffff', bright: true });
+    k.sign(name, -2.4, 6.2, z + 0.2, Math.min(9, [...name].length * 1 + 1.4), 1.8, { bg: city.ink, border: '#ffffff', bright: true });
   });
 }
 
@@ -294,12 +303,10 @@ interface Vehicle {
 function buildVehicle(mode: TransitMode, line: string, city: City, palette: (typeof PALETTE3D)['day'], r: () => number, th: boolean): Vehicle {
   const k = new Kit(palette);
   const group = new THREE.Group();
-  const seat = (x: number, y: number, z: number, ry: number, traveler = false, size = 1) => {
+  /** top은 앉는 면의 높이 */
+  const seat = (x: number, top: number, z: number, ry: number, traveler = false, size = 1) => {
     const p = new Person(traveler ? TRAVELER : randomLook(r, th), false);
-    p.sit();
-    p.root.position.set(x, y, z);
-    p.root.rotation.y = ry;
-    p.root.scale.setScalar(size);
+    p.sit(x, top, z, ry, size);
     group.add(p.root);
   };
 
@@ -353,10 +360,12 @@ function buildVehicle(mode: TransitMode, line: string, city: City, palette: (typ
         for (const s of [-1, 1]) {
           const sz = front + 1.1 + i * (carLen / 8);
           k.box(s * 0.95, 1.1, sz, 0.75, 0.42, 1.2, '#2c5f7f');
-          if (r() < 0.42 && !(lead && i === 4)) seat(s * 0.9, 1.5, sz, express ? Math.PI : (-s * Math.PI) / 2);
+          if (express) k.box(s * 0.95, 1.52, sz + 0.52, 0.75, 0.72, 0.14, '#234b64');
+          if (r() < 0.42 && !(lead && i === 4)) seat(s * (express ? 0.92 : 0.85), 1.52, express ? sz - 0.28 : sz, express ? Math.PI : (-s * Math.PI) / 2);
         }
       }
-      if (lead) seat(0.95, 1.62, front + 1.1 + 4 * (carLen / 8), Math.PI / 2, true);
+      // 여행자는 특급이면 앞을 보고, 통근 열차면 건너편 창을 보고 앉는다.
+      if (lead) seat(express ? 0.92 : -0.85, 1.52, front + 1.1 + 4 * (carLen / 8) - (express ? 0.28 : 0), express ? Math.PI : Math.PI / 2, true);
     }
     group.add(k.build());
     const glow = new THREE.PointLight('#ffe9c0', palette.lit ? 10 : 3, 12, 1.5);
@@ -388,8 +397,8 @@ function buildVehicle(mode: TransitMode, line: string, city: City, palette: (typ
       const z = -3.4 + i * 2.2;
       k.box(0, 0.9, z, 2.5, 0.4, 0.6, '#c97f10');
       for (const x of [-0.8, 0.8]) {
-        if (i === 1 && x > 0) seat(x, 1.32, z, Math.PI, true);
-        else if (r() < 0.7) seat(x, 1.32, z, Math.PI);
+        if (i === 1 && x > 0) seat(x, 1.3, z - 0.05, Math.PI, true);
+        else if (r() < 0.7) seat(x, 1.3, z - 0.05, Math.PI);
       }
     }
     k.lamp(0, 2.7, 0, '#ffe2ae', 1, 2.4);
@@ -427,17 +436,17 @@ function buildVehicle(mode: TransitMode, line: string, city: City, palette: (typ
     k.box(0, 1.62, 0.2, 1.7, 0.1, 2.4, pink);
     k.sign('TAXI', 0, 1.88, 0.1, 0.9, 0.3, { bg: '#ffc61a', fg: '#11141b', both: true, bright: true });
     k.box(0, 0.6, 0.95, 1.5, 0.3, 0.6, '#4a4f5a');
-    seat(0.42, 0.5, 0.75, Math.PI, true, 0.78);
-    seat(0.42, 0.5, -0.4, Math.PI, false, 0.78);
+    seat(-0.4, 0.76, 0.75, Math.PI, true, 0.78);
+    seat(0.42, 0.76, -0.4, Math.PI, false, 0.78);
     group.add(k.build());
     group.scale.setScalar(1.1);
-    group.position.x = 2;
+    group.position.x = LANE;
     return {
       group,
-      focus: new THREE.Vector3(2, 1.4, 0),
+      focus: new THREE.Vector3(LANE, 1.4, 0),
       update: (t, speed) => {
         group.position.y = Math.sin(t * 11) * 0.012 * Math.min(1, speed / 12);
-        group.position.x = 2 + Math.sin(t * 0.5) * 0.35;
+        group.position.x = LANE + Math.sin(t * 0.5) * 0.3;
       },
     };
   }
@@ -450,8 +459,8 @@ function buildVehicle(mode: TransitMode, line: string, city: City, palette: (typ
     k.box(s * 1.22, 1.4, 0, 0.04, 1.3, 10.4, '#bcd6e2', 'glass');
     for (const z of [-3.4, 3.3]) k.bar(s * 1.15, 0.5, z, 0.5, 0.35, 'x', '#15171c', 16);
   }
-  seat(0.8, 1.1, 0.6, Math.PI, true);
-  for (let i = 0; i < 4; i++) seat(-0.8, 1.1, -3 + i * 1.8, Math.PI);
+  seat(-0.8, 1.45, 0.6, Math.PI, true);
+  for (let i = 0; i < 4; i++) seat(0.8, 1.45, -3 + i * 1.8, Math.PI);
   group.add(k.build());
-  return { group, focus: new THREE.Vector3(2, 1.8, 0), update: (t) => void (group.position.set(2, Math.sin(t * 9) * 0.015, group.position.z)) };
+  return { group, focus: new THREE.Vector3(LANE, 1.8, 0), update: (t) => void (group.position.set(LANE, Math.sin(t * 9) * 0.015, group.position.z)) };
 }

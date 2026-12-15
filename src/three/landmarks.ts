@@ -132,17 +132,18 @@ function arcade({ k, half, depth, r }: LandmarkContext) {
 }
 
 function canal({ k, half, depth, r, live, animate }: LandmarkContext) {
-  const span = 70;
+  const span = 190;
+  const WATER = -3.4;
   const z0 = -3;
   const z1 = -depth + 3;
   const mid = (z0 + z1) / 2;
   const wide = z0 - z1 - 5;
-  // 물길과 강변 산책로
+  // 물길과 강변 산책로. 다리 밑으로 배가 지나갈 높이를 둔다.
+  k.box(0, WATER, mid, (half + span) * 2, 0.1, wide, k.lit ? '#16284e' : '#3f7f88');
+  for (const z of [z0 - 1.25, z1 + 1.25]) k.box(0, WATER, z, (half + span) * 2, 2, 2.5, '#a9a397');
   for (const s of [-1, 1]) {
-    k.box(s * (half + span / 2), -2.6, mid, span, 0.1, wide, k.lit ? '#16284e' : '#3f7f88');
     for (const z of [z0 - 1.25, z1 + 1.25]) {
-      k.box(s * (half + span / 2), -2.6, z, span, 1.2, 2.5, '#a9a397');
-      for (let x = half + 1; x < half + span; x += 2.4) k.beam([s * x, -1.4, z + (z > mid ? -1.1 : 1.1)], [s * x, -0.6, z + (z > mid ? -1.1 : 1.1)], 0.06, '#ced4d6');
+      for (let x = half + 1; x < half + 70; x += 2.4) k.beam([s * x, -1.4, z + (z > mid ? -1.1 : 1.1)], [s * x, -0.6, z + (z > mid ? -1.1 : 1.1)], 0.06, '#ced4d6');
       k.beam([s * half, -0.6, z + (z > mid ? -1.1 : 1.1)], [s * (half + span), -0.6, z + (z > mid ? -1.1 : 1.1)], 0.07, '#ced4d6');
     }
     // 다리 난간
@@ -162,7 +163,7 @@ function canal({ k, half, depth, r, live, animate }: LandmarkContext) {
   if (k.lit) {
     for (let i = 0; i < 60; i++) {
       const s = r() < 0.5 ? -1 : 1;
-      k.box(s * (half + 2 + r() * 40), -2.49, mid + (r() - 0.5) * wide * 0.8, 0.5 + r() * 2.4, 0.01, 0.1, pick(['#ff5a6a', '#49b7ff', '#ffd45a', '#8cff9a', '#ff9ad5'], r), 'glow');
+      k.box(s * (half + 2 + r() * 40), WATER + 0.11, mid + (r() - 0.5) * wide * 0.8, 0.5 + r() * 2.4, 0.01, 0.1, pick(['#ff5a6a', '#49b7ff', '#ffd45a', '#8cff9a', '#ff9ad5'], r), 'glow');
     }
   }
 
@@ -170,13 +171,18 @@ function canal({ k, half, depth, r, live, animate }: LandmarkContext) {
   const neon = ['たこ焼', '串カツ', 'かに', '餃子', '元祖', 'お好み焼', 'ホルモン', '金龍', '居酒屋', 'カラオケ'];
   for (const s of [-1, 1]) {
     for (const far of [true, false]) {
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 9; i++) {
         const w = 9 + r() * 3;
-        const x = s * (half + 6 + i * 12);
+        const x = s * (half + 7 + i * 12);
+        const d = i < 2 ? 3 : 8; // 거리 쪽 건물은 얕게 지어 골목길과 겹치지 않게 한다.
         const h = 13 + r() * 12;
         k.at(x, -1.4, far ? z1 : z0, far ? 0 : Math.PI, () => {
           const wall = pick(['#59636d', '#7b6f66', '#4f5a73', '#8a8f94', '#6b5560'], r);
-          k.box(0, 0, -4, w, h, 8, wall);
+          k.box(0, 0, -d / 2, w, h, d, wall);
+          if (i > 4) {
+            for (let y = 3; y < h - 2; y += 3) k.box(0, y, 0.03, w - 2, 1.4, 0.1, k.lit ? '#ffd796' : '#8aa5b2', k.lit && r() < 0.6 ? 'glow' : 'solid');
+            return;
+          }
           k.box(0, 0, 0.03, w - 1, 2.6, 0.1, k.lit ? '#ffd796' : '#9fb1b8', k.lit ? 'glow' : 'solid');
           const runner = far && s === -1 && i === 0;
           if (runner) return;
@@ -201,7 +207,7 @@ function canal({ k, half, depth, r, live, animate }: LandmarkContext) {
   }
 
   // 두 팔 벌린 달리기 선수 간판
-  k.at(-half - 6, -1.4, z1, 0, () => {
+  k.at(-half - 7, -1.4, z1, 0, () => {
     const g = k.lit ? 'glow' : 'solid';
     k.box(0, 5, 0.1, 8.6, 11.4, 0.3, '#f4f6f7');
     k.box(0, 8.6, 0.2, 8, 7.4, 0.2, '#2c7fd1', g);
@@ -234,7 +240,7 @@ function canal({ k, half, depth, r, live, animate }: LandmarkContext) {
     crab.ball(s * 3, 2.5, 0, 0.7, '#e2503c', [0.8, 1.2, 0.5]);
   }
   const crabGroup = crab.build();
-  crabGroup.position.set(half + 6, 6.4, z1 + 1.2);
+  crabGroup.position.set(half + 7, 6.4, z1 + 1.2);
   live.add(crabGroup);
   animate.push((t) => {
     crabGroup.rotation.z = Math.sin(t * 1.4) * 0.07;
@@ -249,13 +255,11 @@ function canal({ k, half, depth, r, live, animate }: LandmarkContext) {
   const boatGroup = boat.build();
   for (let i = 0; i < 4; i++) {
     const p = new Person(randomLook(r, false));
-    p.sit();
-    p.root.position.set(-2.4 + i * 1.2, 1.6, i % 2 ? 0.5 : -0.5);
-    p.root.rotation.y = Math.PI / 2;
+    p.sit(-2.35 + i * 1.2, 1.3, i % 2 ? 0.45 : -0.45, Math.PI / 2);
     boatGroup.add(p.root);
   }
   live.add(boatGroup);
-  animate.push((t) => boatGroup.position.set(((t * 2.2 + 30) % 110) - 55, -2.55 + Math.sin(t * 1.5) * 0.05, mid + 1.4));
+  animate.push((t) => boatGroup.position.set(((t * 2.2 + 85) % 200) - 100, WATER + 0.02 + Math.sin(t * 1.5) * 0.04, mid + 1.4));
 }
 
 /** 골목 안쪽의 작은 사당과 벽화 */
@@ -301,8 +305,8 @@ function pocketPark({ k, half, depth, r, th }: LandmarkContext) {
   // 계단식 앉는 자리
   for (let i = 0; i < 4; i++) k.box(x - 8.5 - i * 0.9, 0, -8, 7 - i * 1.8, 0.42 * (i + 1), 8 - i * 0.6, i % 2 ? '#b5aa97' : '#a69b88');
   const leaves = GREEN(k);
-  k.tree(x - 3.2, -2.2, 6.5, leaves[0]);
-  k.tree(x - 3, -13.8, 7.5, leaves[1]);
+  k.tree(x - 3.6, -4.3, 6, leaves[0]);
+  k.tree(x - 3.6, -11.7, 6.4, leaves[1]);
   k.tree(x - 10.5, -14.5, 6, leaves[2]);
   bench(k, x - 2.4, -8, Math.PI / 2);
   // 뒤편 벽화 건물
@@ -722,8 +726,9 @@ function paifang({ k, half, r }: LandmarkContext) {
     k.beam([x, y + len / 2 - 0.2, zz], [s * (half + 0.3), y + len / 2 - 0.2, zz], 0.08, '#2a2d35');
     k.lamp(x, y - 0.5, zz + 0.8, '#ff6a4a', 0.8, 5);
   }
-  tuktuk(k, -half + 1, 5.5, 0.06, '#1f6fb5');
-  tuktuk(k, half - 1, -13, Math.PI, '#2d8f5a');
+  // 가게 앞을 막지 않게 문 바로 앞뒤에 세운다.
+  tuktuk(k, -half + 1, 1.7, 0.06, '#1f6fb5');
+  tuktuk(k, half - 1, -8.9, Math.PI, '#2d8f5a');
 }
 
 function lake({ k, half, depth, r, live, animate }: LandmarkContext) {

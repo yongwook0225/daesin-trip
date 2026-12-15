@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import type { City } from '../data/types';
-import { canStand, move, nearestPlace, routeTo, type Point, type StreetMap, type StreetPlace } from '../utils/street';
+import { canStand, isOpen, move, nearestOpen, nearestPlace, routeTo, type Point, type StreetMap, type StreetPlace } from '../utils/street';
 import type { SkyPhase } from '../utils/timeAndSound';
 import type { World } from './engine';
 import { LampPool, PALETTE3D, addAtmosphere } from './kit';
-import { Crowd, Person, TRAVELER } from './people';
+import { Crowd, FLOOR, Person, TRAVELER } from './people';
 import { buildStreet } from './streetWorld';
 
 const WALK = 4.6;
@@ -55,7 +55,8 @@ export function createWalk({ map, city, sky, seed, start, doneIds, events }: Wal
   const crowd = new Crowd(map, Math.min(18, Math.round(map.length / (map.theme === 'alley' ? 9 : 5.5))), seed + 5, city.currency.code === 'THB');
   scene.add(crowd.group);
 
-  let p: Point = start && canStand(map, start.x, start.z) ? { ...start } : { ...map.start };
+  // 서 있던 자리가 막혀 있으면 가장 가까운 빈자리에서 시작한다.
+  let p: Point = start ? nearestOpen(map, start) : { ...map.start };
   let facing = Math.PI;
   let yaw = 0;
   let pitch = map.theme === 'alley' ? 0.16 : 0.2;
@@ -93,7 +94,7 @@ export function createWalk({ map, city, sky, seed, start, doneIds, events }: Wal
   /** 카메라가 벽을 뚫지 않는 곳인지 */
   // 넓은 길에서는 길가의 기둥도 비켜 가도록 벽에서 더 떨어진다.
   const margin = map.half > 4 ? 0.75 : 0.22;
-  const cameraFits = (x: number, z: number) => (z > 0 && z < 11 && Math.abs(x) < map.half - margin) || canStand(map, x, z, margin);
+  const cameraFits = (x: number, z: number) => (z > 0 && z < 11 && Math.abs(x) < map.half - margin) || isOpen(map, x, z, margin);
 
   const placeCamera = (dt: number) => {
     focus.set(p.x, map.theme === 'alley' ? 1.5 : 1.7, p.z);
@@ -181,7 +182,7 @@ export function createWalk({ map, city, sky, seed, start, doneIds, events }: Wal
     moving = isMoving;
     events().onProgress?.(THREE.MathUtils.clamp((map.start.z - p.z) / (map.start.z + map.length - 2), 0, 1));
 
-    traveler.root.position.set(p.x, 0, p.z);
+    traveler.root.position.set(p.x, FLOOR, p.z);
     traveler.root.rotation.y = facing;
     traveler.animate(dt, speed);
     if (cheerClock > 0) {

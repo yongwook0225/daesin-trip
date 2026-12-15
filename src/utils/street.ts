@@ -64,6 +64,8 @@ export interface StreetMap {
   zone: Zone | null;
   walk: Rect[];
   blocks: Rect[];
+  /** 길에 놓인 물건(진열대, 자판기, 차 등)이 막는 자리. 거리를 그릴 때 모양에서 얻는다. */
+  props?: Rect[];
   lots: Lot[];
   places: StreetPlace[];
   /** 도보 구간의 끝에 적히는 목적지 이름 */
@@ -71,6 +73,8 @@ export interface StreetMap {
 }
 
 export const BODY = 0.42;
+/** 물건 옆은 벽보다 바짝 붙어 지나갈 수 있다. */
+const PROP_BODY = 0.34;
 export const REACH = 4.2;
 
 const THEMES: Record<SceneId, StreetTheme> = {
@@ -107,7 +111,7 @@ export const LANDMARKS: Record<SceneId, { at: LandmarkAt; depth: number; open: n
   chedi: { at: 'left', depth: 32, open: 28 },
   prang: { at: 'end', depth: 44, open: 0 },
   chinatown: { at: 'through', depth: 10, open: 0 },
-  park: { at: 'left', depth: 46, open: 5 },
+  park: { at: 'left', depth: 46, open: 4.1 },
   pixelTower: { at: 'end', depth: 48, open: 0 },
 };
 
@@ -240,7 +244,7 @@ export function walkStreet(leg: Leg, from: Spot, to: Spot): StreetMap {
 }
 
 function placed(draft: Draft, side: -1 | 1, z: number, width: number, half: number): StreetPlace {
-  const inset = draft.kind === 'alley' ? 0.6 : Math.min(2, half * 0.5);
+  const inset = draft.kind === 'alley' ? 0.6 : Math.min(2, half * 0.57);
   return { ...draft, side, z, width, x: side * half, stand: { x: side * (half - inset), z } };
 }
 
@@ -265,7 +269,8 @@ function assemble(base: Omit<StreetMap, 'start' | 'walk' | 'blocks' | 'lots'>): 
   const lots: Lot[] = [];
   for (const side of [-1, 1] as const) {
     const taken = places.filter((p) => p.side === side).map((p) => [p.z + p.width / 2, p.z - p.width / 2]);
-    if (zone && (zone.at === 'through' || (zone.at === 'left' && side === -1))) taken.push([zone.z, zone.z - zone.depth]);
+    // 차이나타운의 문은 길 위에 걸쳐 서므로 양옆에도 건물이 이어진다.
+    if (zone && ((zone.at === 'through' && zone.scene !== 'chinatown') || (zone.at === 'left' && side === -1))) taken.push([zone.z, zone.z - zone.depth]);
     taken.sort((a, b) => b[0] - a[0]);
     let cursor = 12;
     for (const [near, far] of taken) {
@@ -282,10 +287,28 @@ function assemble(base: Omit<StreetMap, 'start' | 'walk' | 'blocks' | 'lots'>): 
 /* ---------- 걷기 ---------- */
 
 export function canStand(map: StreetMap, x: number, z: number, body = BODY): boolean {
+  const room = body - BODY + PROP_BODY;
+  return isOpen(map, x, z, body) && !map.props?.some((b) => x > b.x0 - room && x < b.x1 + room && z > b.z0 - room && z < b.z1 + room);
+}
+
+/** 길에 놓인 물건은 빼고 벽과 건물만 본다. */
+export function isOpen(map: StreetMap, x: number, z: number, body: number): boolean {
   return (
     map.walk.some((r) => x >= r.x0 + body && x <= r.x1 - body && z >= r.z0 + body && z <= r.z1 - body) &&
     !map.blocks.some((b) => x > b.x0 - body && x < b.x1 + body && z > b.z0 - body && z < b.z1 + body)
   );
+}
+
+/** 그 자리가 막혀 있으면 둘레를 넓혀 가며 설 수 있는 곳을 찾는다. */
+export function nearestOpen(map: StreetMap, p: Point): Point {
+  for (let d = 0; d < 6; d += 0.2) {
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const q = { x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d };
+      if (canStand(map, q.x, q.z)) return q;
+    }
+  }
+  return { ...map.start };
 }
 
 /** 막힌 방향은 버리고 벽을 따라 미끄러진다. */
